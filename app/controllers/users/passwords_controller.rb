@@ -22,14 +22,12 @@ class Users::PasswordsController < Devise::PasswordsController
   end
 
   # POST /resource/password
+  # Same response whether or not the email exists, so it can't be used to
+  # discover accounts or read user data.
   def create
     self.resource = resource_class.send_reset_password_instructions(resource_params)
     yield resource if block_given?
 
-    if successfully_sent?(resource)
-      render json: resource, status: :ok
-    else
-      render json: resource.errors, status: :unprocessable_entity
-    end
+    render json: {message: "If that email is registered, reset instructions have been sent."}, status: :ok
   end
 end

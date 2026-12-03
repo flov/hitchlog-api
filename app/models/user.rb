@@ -206,21 +206,8 @@ class User < ApplicationRecord
     ]
   end
 
-  private
-
-  # Whitelist the User model attributes for sorting, except +password_digest+.
-  #
-  # The +full_name+ ransacker is also not included because error-prone in SQL
-  # ORDER clauses and provided no additional functionality over +first_name+.
-  #
-  def self.ransortable_attributes(auth_object = nil)
-    column_names - ["password_digest"]
-  end
-
-  # Whitelist the User model attributes for search, except +password_digest+,
-  # as above. The +full_name+ ransacker below is included via +_ransackers.keys+
-  #
-  def self.ransackable_attributes(auth_object = nil)
-    ransortable_attributes
+  # Used by UsersController#index (trips_from_name_present).
+  def self.ransackable_associations(auth_object = nil)
+    %w[trips]
   end
 end

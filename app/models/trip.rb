@@ -7,6 +7,19 @@ class Trip < ApplicationRecord
 
   belongs_to :user
 
+  # Search filters used by the frontend; see ApplicationRecord.
+  def self.ransackable_attributes(auth_object = nil)
+    %w[user_id from_name from_country_code from_lat from_lng]
+  end
+
+  def self.ransortable_attributes(auth_object = nil)
+    %w[id likes_count]
+  end
+
+  def self.ransackable_associations(auth_object = nil)
+    %w[rides]
+  end
+
   validates :number_of_rides, numericality: true,
     presence: true, if: [proc { |trip| trip.new_record? }]
   validates :departure, presence: true

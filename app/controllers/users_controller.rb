@@ -30,14 +30,14 @@ class UsersController < ApplicationController
   # GET /users/me.json
   def me
     @user = current_user
-    render :show, location: @user
+    render :me, location: @user
   end
 
   # PATCH/PUT /users/1.json
   def update
     return render json: {error: "user not found"}, status: :not_found if !@user
     if @user.update(user_params)
-      render :show, status: :ok, location: @user
+      render :me, status: :ok, location: @user
     else
       render json: @user.errors, status: :unprocessable_entity
     end

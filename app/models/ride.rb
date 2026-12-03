@@ -19,6 +19,11 @@ class Ride < ApplicationRecord
   belongs_to :trip, counter_cache: true
   has_many :likes
 
+  # Search filters used by the frontend; see ApplicationRecord.
+  def self.ransackable_attributes(auth_object = nil)
+    %w[experience photo story youtube]
+  end
+
   validates_inclusion_of :experience, in: EXPERIENCES
   validates_inclusion_of :vehicle, in: VEHICLES, allow_blank: true
   validates_inclusion_of :gender, in: GENDER, allow_blank: true
