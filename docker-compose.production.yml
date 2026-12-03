@@ -1,0 +1,53 @@
+# Production on this host: Caddy (already on :443) proxies to 127.0.0.1:3006.
+# Postgres is only on the compose network.
+#
+#   docker compose --env-file .env.production -p hitchlog -f docker-compose.production.yml up -d --build
+
+services:
+  db:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in .env.production}
+      POSTGRES_DB: hitchlog_api_production_2
+    volumes:
+      - hitchlog_pg:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d hitchlog_api_production_2"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  web:
+    build:
+      context: .
+    restart: unless-stopped
+    env_file:
+      - .env.production
+    environment:
+      RAILS_ENV: production
+      PORT: "8080"
+      RAILS_LOG_TO_STDOUT: "true"
+      RAILS_SERVE_STATIC_FILES: "true"
+    ports:
+      - "127.0.0.1:3006:8080"
+    depends_on:
+      db:
+        condition: service_healthy
+    # Migrations in this repo assume an existing schema. Load db/schema.rb
+    # once, then migrate on later boots.
+    command:
+      - sh
+      - -c
+      - |
+        bin/rails db:create
+        if ! PGPASSWORD="$$DB_PASSWORD" psql -h db -U postgres -d hitchlog_api_production_2 -c "SELECT 1 FROM schema_migrations LIMIT 1" >/dev/null 2>&1; then
+          bin/rails db:schema:load
+        else
+          bin/rails db:migrate
+        fi
+        exec bin/rails server -b 0.0.0.0 -p 8080
+
+volumes:
+  hitchlog_pg:

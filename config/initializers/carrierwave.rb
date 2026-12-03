@@ -1,5 +1,7 @@
 CarrierWave.configure do |config|
-  if Rails.env.test? || Rails.env.cucumber?
+  # S3 is optional until production credentials are provided. Fog refuses to
+  # boot when the key or secret is missing.
+  if Rails.env.test? || Rails.env.cucumber? || ENV["S3_KEY"].blank? || ENV["S3_SECRET"].blank?
     config.storage = :file
     config.enable_processing = false
     config.root = "#{Rails.root}/tmp"

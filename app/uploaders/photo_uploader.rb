@@ -3,7 +3,7 @@ class PhotoUploader < CarrierWave::Uploader::Base
   include CarrierWave::RMagick
   # include CarrierWave::MiniMagick
 
-  if Rails.env === "test"
+  if Rails.env.test? || ENV["S3_KEY"].blank? || ENV["S3_SECRET"].blank?
     storage :file
   else
     storage :fog
