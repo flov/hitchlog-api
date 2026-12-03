@@ -29,4 +29,5 @@
 /config/master.key
 .env
 .env.production
+.env.production.fly
 /coverage

@@ -40,6 +40,14 @@ RUN mkdir /app
 WORKDIR /app
 RUN mkdir -p tmp/pids
 
+# Debian 11 is archived. deb.debian.org no longer serves the security
+# packages this image's apt indexes expect.
+RUN sed -i \
+      -e 's|http://deb.debian.org/debian-security|http://archive.debian.org/debian-security|g' \
+      -e 's|http://deb.debian.org/debian|http://archive.debian.org/debian|g' \
+      /etc/apt/sources.list \
+    && printf 'Acquire::Check-Valid-Until "false";\n' > /etc/apt/apt.conf.d/99no-check-valid
+
 #######################################################################
 
 # install packages only needed at build time

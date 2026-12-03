@@ -13,4 +13,7 @@ storage
 config/master.key
 config/credentials/*.key
 
+.env
+.env.*
+
 node_modules
