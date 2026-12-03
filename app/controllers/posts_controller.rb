@@ -1,6 +1,7 @@
 class PostsController < ApplicationController
   before_action :set_post, only: %i[show update destroy create_comment]
   before_action :authenticate_user!, only: %i[create update destroy create_comment]
+  before_action :require_admin, only: %i[create update destroy]
 
   # GET /posts
   # GET /posts.json
@@ -19,9 +20,7 @@ class PostsController < ApplicationController
     @post = Post.new(post_params)
     @post.user = current_user
 
-    if current_user.id != 1
-      render json: {error: "Unauthorized"}, status: :unauthorized
-    elsif @post.save
+    if @post.save
       render :show, status: :created, location: @post
     else
       render json: @post.errors, status: :unprocessable_entity
@@ -31,9 +30,7 @@ class PostsController < ApplicationController
   # PATCH/PUT /posts/1
   # PATCH/PUT /posts/1.json
   def update
-    if current_user.id != 1
-      render json: {error: "Unauthorized"}, status: :unauthorized
-    elsif @post.update(post_params)
+    if @post.update(post_params)
       render :show, status: :ok, location: @post
     else
       render json: @post.errors, status: :unprocessable_entity
@@ -61,6 +58,10 @@ class PostsController < ApplicationController
   end
 
   private
+
+  def require_admin
+    render json: {error: "Unauthorized"}, status: :unauthorized if current_user.id != 1
+  end
 
   def set_post
     @post = Post.find(params[:id].split("-").last)
