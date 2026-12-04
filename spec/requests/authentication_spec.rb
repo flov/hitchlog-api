@@ -19,4 +19,22 @@ RSpec.describe "Authentications", type: :request do
       end
     end
   end
+
+  describe "DELETE /users/sign_out" do
+    let(:user) { create(:confirmed_user) }
+
+    it "logs out with a valid token and revokes it" do
+      headers = JWTHelpers.auth_headers({}, user)
+      delete "/users/sign_out", headers: headers
+      expect(response).to have_http_status(200)
+
+      get "/users/me", headers: headers
+      expect(response).to have_http_status(401)
+    end
+
+    it "returns 401 without a token" do
+      delete "/users/sign_out"
+      expect(response).to have_http_status(401)
+    end
+  end
 end
