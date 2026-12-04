@@ -17,13 +17,13 @@
 # We recommend using the highest patch level for better security and
 # performance.
 
-ARG RUBY_VERSION=3.1.3
+ARG RUBY_VERSION=3.4.10
 ARG VARIANT=jemalloc-slim
 FROM quay.io/evl.ms/fullstaq-ruby:${RUBY_VERSION}-${VARIANT} as base
 
 LABEL fly_launch_runtime="rails"
 
-ARG BUNDLER_VERSION=2.3.20
+ARG BUNDLER_VERSION=4.1.1
 
 ARG RAILS_ENV=production
 ENV RAILS_ENV=${RAILS_ENV}
@@ -39,14 +39,6 @@ ENV BUNDLE_WITHOUT ${BUNDLE_WITHOUT}
 RUN mkdir /app
 WORKDIR /app
 RUN mkdir -p tmp/pids
-
-# Debian 11 is archived. deb.debian.org no longer serves the security
-# packages this image's apt indexes expect.
-RUN sed -i \
-      -e 's|http://deb.debian.org/debian-security|http://archive.debian.org/debian-security|g' \
-      -e 's|http://deb.debian.org/debian|http://archive.debian.org/debian|g' \
-      /etc/apt/sources.list \
-    && printf 'Acquire::Check-Valid-Until "false";\n' > /etc/apt/apt.conf.d/99no-check-valid
 
 #######################################################################
 

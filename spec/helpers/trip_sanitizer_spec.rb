@@ -1,4 +1,5 @@
 require "rails_helper"
+require "ostruct"
 
 describe TripSanitizer do
   describe "#sanitize" do

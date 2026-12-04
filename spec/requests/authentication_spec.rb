@@ -15,7 +15,7 @@ RSpec.describe "Authentications", type: :request do
       it "returns an error message" do
         post "/users/sign_in", params: {user: {email: "xyz@s.de", password: "xxx"}}
         expect(response).to have_http_status(401)
-        expect(response.body).to include("Invalid Email or password")
+        expect(response.body).to include("Invalid email or password")
       end
     end
   end
