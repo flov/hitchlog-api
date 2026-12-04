@@ -1,4 +1,7 @@
 class Users::PasswordsController < Devise::PasswordsController
+  rate_limit to: 5, within: 1.minute, only: :create,
+    store: RATE_LIMIT_STORE, with: -> { render_rate_limited }
+
   # PUT /resource/password
   # Taken from devise gem and overwritten to return json!
   def update

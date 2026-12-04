@@ -1,4 +1,7 @@
 class MailsController < ApplicationController
+  rate_limit to: 3, within: 1.minute, only: :contact_form,
+    store: RATE_LIMIT_STORE, with: -> { render_rate_limited }
+
   # POST /users/contact_form
   def contact_form
     if UserMailer.contact_form(

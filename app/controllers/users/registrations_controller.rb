@@ -1,6 +1,9 @@
 class Users::RegistrationsController < Devise::RegistrationsController
   respond_to :json
 
+  rate_limit to: 5, within: 1.minute, only: :create,
+    store: RATE_LIMIT_STORE, with: -> { render_rate_limited }
+
   def create
     super
   end

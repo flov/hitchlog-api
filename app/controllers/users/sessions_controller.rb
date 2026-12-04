@@ -1,6 +1,12 @@
 class Users::SessionsController < Devise::SessionsController
   respond_to :json
 
+  rate_limit to: 10, within: 1.minute, only: :create,
+    store: RATE_LIMIT_STORE, with: -> { render_rate_limited }
+  rate_limit to: 5, within: 10.minutes, only: :create, name: "per-email",
+    by: -> { params.dig(:user, :email).to_s.strip.downcase },
+    store: RATE_LIMIT_STORE, with: -> { render_rate_limited }
+
   private
 
   def respond_with(_resource, _opts = {})
