@@ -6,6 +6,7 @@ json.departure trip.departure
 json.arrival trip.arrival
 json.travelling_with trip.travelling_with
 json.google_duration trip.google_duration
+json.route trip.route_data
 json.total_distance trip.distance
 json.user_id trip.user_id
 json.age_at_trip trip.age_at_trip

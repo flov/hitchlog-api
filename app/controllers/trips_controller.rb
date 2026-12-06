@@ -60,7 +60,8 @@ class TripsController < ApplicationController
   def create
     @trip = Trip.new(trip_params)
     @trip.user = current_user
-    update_trip
+    assign_locations
+    build_country_distances
 
     if @trip.save
       render :show, status: :created, location: @trip
@@ -71,8 +72,17 @@ class TripsController < ApplicationController
 
   # PATCH/PUT /trips/1
   def update
-    update_trip
-    if @trip.save && @trip.update(trip_params)
+    @trip.assign_attributes(trip_params)
+    assign_locations
+    saved = Trip.transaction do
+      # Supplied country distances replace the old ones ([] clears them).
+      if params[:trip][:country_distances].is_a?(Array)
+        @trip.country_distances.destroy_all
+        build_country_distances
+      end
+      @trip.save || raise(ActiveRecord::Rollback)
+    end
+    if saved
       render :show, status: :ok, location: @trip
     else
       render json: @trip.errors, status: :unprocessable_entity
@@ -121,15 +131,14 @@ class TripsController < ApplicationController
     end
   end
 
-  def update_trip
-    # adds the origin and destination to the trip
+  def assign_locations
     origin_params["origin"]&.each { |k, v| @trip.send("from_#{k}=", v) }
     destination_params["destination"]&.each { |k, v| @trip.send("to_#{k}=", v) }
-    if country_distances_params["trip"] && country_distances_params["trip"]["country_distances"]
-      @trip.country_distances.build(
-        country_distances_params["trip"]["country_distances"]
-      )
-    end
+  end
+
+  def build_country_distances
+    rows = country_distances_params.dig("trip", "country_distances")
+    @trip.country_distances.build(rows) if rows
   end
 
   def trip_owner?
@@ -155,7 +164,9 @@ class TripsController < ApplicationController
       :departure,
       :google_duration,
       :distance,
-      :travelling_with
+      :travelling_with,
+      :route,
+      route: {}
     )
   end
 

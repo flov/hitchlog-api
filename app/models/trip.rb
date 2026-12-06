@@ -29,6 +29,9 @@ class Trip < ApplicationRecord
   validates :to_lat, presence: true
   validates :to_lng, presence: true
   validates :travelling_with, presence: true
+  validate :route_must_be_a_json_object, if: :will_save_change_to_route?
+
+  ROUTE_MAX_BYTES = 100_000
 
   scope :alone, -> { where(travelling_with: 0) }
   scope :in_pairs, -> { where(travelling_with: 1) }
@@ -46,6 +49,33 @@ class Trip < ApplicationRecord
 
   def to_s
     "Trip from #{sanitize_address("from")} to #{sanitize_address("to")}"
+  end
+
+  # Accepts a Hash (from `trip[route]` as a JSON object) or a JSON string.
+  def route=(value)
+    value = value.to_json if value.is_a?(Hash) || value.is_a?(Array)
+    super(value.presence)
+  end
+
+  # The Google DirectionsRequest (plus `overview_polyline`) the trip was
+  # drawn with, or nil for blank or invalid values. Before 2015 the Maps JS API
+  # saved LatLng objects with minified keys ({"k":..,"A":..}, {"lb":..,"mb":..});
+  # the first value is always the latitude.
+  def route_data
+    return if route.blank?
+    data = JSON.parse(route)
+    return unless data.is_a?(Hash)
+
+    data["origin"] = normalize_route_point(data["origin"])
+    data["destination"] = normalize_route_point(data["destination"])
+    data["waypoints"] = Array(data["waypoints"]).filter_map do |waypoint|
+      next unless waypoint.is_a?(Hash)
+      location = normalize_route_point(waypoint["location"])
+      waypoint.merge("location" => location) if location
+    end
+    data
+  rescue JSON::ParserError
+    nil
   end
 
   def to_param
@@ -150,5 +180,23 @@ class Trip < ApplicationRecord
     hash.sort.to_h.map do |age, trips_count|
       {age: age.to_s, trips_count: trips_count}
     end
+  end
+
+  private
+
+  # Address strings and nil pass through unchanged.
+  def normalize_route_point(point)
+    return point unless point.is_a?(Hash)
+    return point.slice("lat", "lng") if point.key?("lat") && point.key?("lng")
+    values = point.values
+    {"lat" => values[0], "lng" => values[1]} if values.size == 2 && values.all?(Numeric)
+  end
+
+  def route_must_be_a_json_object
+    return if route.nil?
+    return errors.add(:route, "is too long") if route.bytesize > ROUTE_MAX_BYTES
+    errors.add(:route, "must be a JSON object") unless JSON.parse(route).is_a?(Hash)
+  rescue JSON::ParserError
+    errors.add(:route, "must be valid JSON")
   end
 end

@@ -105,6 +105,7 @@ RSpec.describe "/trips", type: :request do
         expect(response).to have_http_status(:created)
         expect(Trip.last.rides.count).to eq(1)
         expect(Trip.last.rides.first.number).to eq(1)
+        expect(Trip.last.country_distances.count).to eq(1)
       end
 
       it "renders a JSON response with the new trip" do
@@ -319,6 +320,136 @@ RSpec.describe "/trips", type: :request do
           expect(response).to have_http_status(:unprocessable_entity)
         end
       end
+    end
+  end
+
+  describe "route" do
+    let(:route) {
+      {"origin" => {"lat" => 28.04, "lng" => -16.57},
+       "destination" => {"lat" => 28.05, "lng" => -16.71},
+       "travelMode" => "DRIVING",
+       "waypoints" => [{"location" => {"lat" => 28.1, "lng" => -16.6}, "stopover" => false}],
+       "overview_polyline" => "_p~iF~ps|U_ulLnnqC"}
+    }
+
+    def post_trip(route_value)
+      attributes = valid_attributes.deep_dup
+      attributes["trip"]["route"] = route_value
+      post trips_url, params: attributes, headers: user_auth_headers, as: :json
+    end
+
+    it "saves a route sent as a JSON object" do
+      post_trip(route)
+      expect(response).to have_http_status(:created)
+      body = JSON.parse(response.body)
+      expect(body["route"]["overview_polyline"]).to eq("_p~iF~ps|U_ulLnnqC")
+      expect(body["route"]["waypoints"].first["location"]).to eq({"lat" => 28.1, "lng" => -16.6})
+      expect(JSON.parse(Trip.last.route)).to have_key("overview_polyline")
+    end
+
+    it "saves a route sent as a JSON string" do
+      post_trip(route.to_json)
+      expect(response).to have_http_status(:created)
+      expect(JSON.parse(response.body)["route"]).to be_a(Hash)
+    end
+
+    it "rejects a route that is not JSON" do
+      post_trip("not json")
+      expect(response).to have_http_status(:unprocessable_entity)
+      expect(JSON.parse(response.body)).to have_key("route")
+    end
+
+    it "rejects a route that is a JSON array" do
+      post_trip("[1,2]")
+      expect(response).to have_http_status(:unprocessable_entity)
+    end
+
+    it "rejects a route that is too large" do
+      post_trip(route.merge("overview_polyline" => "a" * 100_001))
+      expect(response).to have_http_status(:unprocessable_entity)
+    end
+
+    it "updates, keeps and clears the route" do
+      trip.update!(route: route)
+      patch trip_url(trip), params: {trip: {travelling_with: 1}}, headers: user_auth_headers, as: :json
+      expect(JSON.parse(trip.reload.route)["overview_polyline"]).to eq("_p~iF~ps|U_ulLnnqC")
+
+      patch trip_url(trip), params: {trip: {route: route.merge("overview_polyline" => "new")}},
+        headers: user_auth_headers, as: :json
+      expect(JSON.parse(response.body)["route"]["overview_polyline"]).to eq("new")
+
+      patch trip_url(trip), params: {trip: {route: nil}}, headers: user_auth_headers, as: :json
+      expect(response).to have_http_status(:ok)
+      expect(trip.reload.route).to be_nil
+    end
+
+    it "normalises legacy routes with minified LatLng keys" do
+      trip.update_column(:route, {
+        origin: {k: 50.4, A: 30.5},
+        destination: {lb: 50.2, mb: 28.6},
+        waypoints: [{location: {G: 50.3, K: 29.1}, stopover: false}, {location: {}, stopover: false}]
+      }.to_json)
+      get trip_url(trip), as: :json
+      body = JSON.parse(response.body)["route"]
+      expect(body["origin"]).to eq({"lat" => 50.4, "lng" => 30.5})
+      expect(body["destination"]).to eq({"lat" => 50.2, "lng" => 28.6})
+      expect(body["waypoints"]).to eq([{"location" => {"lat" => 50.3, "lng" => 29.1}, "stopover" => false}])
+    end
+
+    it "passes address strings through" do
+      trip.update_column(:route, {origin: "Berlin", destination: "Hamburg"}.to_json)
+      get trip_url(trip), as: :json
+      expect(JSON.parse(response.body)["route"]["origin"]).to eq("Berlin")
+    end
+
+    it "renders null for blank or broken stored routes" do
+      ["", "{oops"].each do |value|
+        trip.update_column(:route, value)
+        get trip_url(trip), as: :json
+        expect(response).to have_http_status(:ok)
+        expect(JSON.parse(response.body)["route"]).to be_nil
+      end
+    end
+
+    it "includes the route in the index" do
+      trip.update!(route: route)
+      get trips_url, as: :json
+      expect(JSON.parse(response.body)["trips"].first["route"]["travelMode"]).to eq("DRIVING")
+    end
+  end
+
+  describe "country distances on update" do
+    before { trip.country_distances.create!(country: "France", country_code: "FR", distance: 1000) }
+
+    def codes = trip.reload.country_distances.map(&:country_code).sort
+
+    it "replaces them when supplied" do
+      patch trip_url(trip), params: {trip: {country_distances: [
+        {country: "Germany", country_code: "DE", distance: 100},
+        {country: "Poland", country_code: "PL", distance: 200}
+      ]}}, headers: user_auth_headers, as: :json
+      expect(response).to have_http_status(:ok)
+      expect(codes).to eq(%w[DE PL])
+      expect(JSON.parse(response.body)["country_distances"].map { |c| c["country_code"] }).to match_array(%w[DE PL])
+    end
+
+    it "keeps them when not supplied" do
+      patch trip_url(trip), params: {trip: {travelling_with: 1}}, headers: user_auth_headers, as: :json
+      expect(codes).to eq(%w[FR])
+    end
+
+    it "clears them with an empty list" do
+      patch trip_url(trip), params: {trip: {country_distances: []}}, headers: user_auth_headers, as: :json
+      expect(response).to have_http_status(:ok)
+      expect(codes).to eq([])
+    end
+
+    it "keeps the old ones when a new row is invalid" do
+      patch trip_url(trip), params: {trip: {country_distances: [
+        {country: "Germany", country_code: "DE", distance: "abc"}
+      ]}}, headers: user_auth_headers, as: :json
+      expect(response).to have_http_status(:unprocessable_entity)
+      expect(codes).to eq(%w[FR])
     end
   end
 end
