@@ -5,9 +5,20 @@ class RidesController < ApplicationController
 
   FEED_PER_PAGE = 12
   FEED_MAX_PER_PAGE = 50
+  # Weighted random order (Efraimidis-Spirakis): u ** (1 / weight), highest first, where u is a
+  # per-seed pseudo-random number in (0, 1). A ride with weight 3 is about 3x as likely to come
+  # before a ride with weight 1. Weight: 1, plus 2 for a story of 300+ characters, plus 2 for a photo.
+  MIX_ORDER = <<~SQL.squish
+    power(
+      (('x' || substr(md5(rides.id::text || ?), 1, 8))::bit(32)::bigint + 1) / 4294967297.0,
+      1.0 / (1
+        + CASE WHEN LENGTH(rides.story) >= 300 THEN 2 ELSE 0 END
+        + CASE WHEN COALESCE(rides.photo, '') <> '' THEN 2 ELSE 0 END)
+    ) DESC
+  SQL
 
   # GET /rides?story=true&photo=&video=&tag=&experience=&vehicle=&gender=
-  #            &country=PL&user=&sort=newest|likes|longest|random&seed=&page=&per=
+  #            &country=PL&user=&day=MM-DD&sort=newest|likes|longest|random|mix&seed=&page=&per=
   def index
     per = params[:per].to_i
     @per = per.positive? ? [per, FEED_MAX_PER_PAGE].min : FEED_PER_PAGE
@@ -58,6 +69,9 @@ class RidesController < ApplicationController
     scope = scope.with_tag(params[:tag].to_s) if params[:tag].present?
     scope = scope.through_country(params[:country].to_s) if params[:country].present?
     scope = scope.by_hitchhiker(params[:user].to_s) if params[:user].present?
+    if (month_day = params[:day].to_s.match(/\A(\d{2})-(\d{2})\z/))
+      scope = scope.departed_on_day(month_day[1].to_i, month_day[2].to_i)
+    end
     %i[experience vehicle gender].each do |attr|
       scope = scope.where(attr => params[attr].to_s) if params[attr].present?
     end
@@ -70,6 +84,8 @@ class RidesController < ApplicationController
     when "longest" then [Arel.sql("LENGTH(rides.story) DESC NULLS LAST"), {id: :desc}]
     when "random" # stable across pages for one seed
       [Arel.sql(Ride.sanitize_sql_array(["md5(rides.id::text || ?)", params[:seed].to_s]))]
+    when "mix" # random, but long stories and photos come up more often; stable for one seed
+      [Arel.sql(Ride.sanitize_sql_array([MIX_ORDER, params[:seed].to_s])), {id: :desc}]
     else [{id: :desc}]
     end
   end
