@@ -29,11 +29,112 @@ RSpec.describe "/rides", type: :request do
   }
 
   describe "GET /index" do
+    def feed(params = {}, request_headers = valid_headers)
+      get rides_url, params: params, headers: request_headers
+      expect(response).to be_successful
+      JSON.parse(response.body)
+    end
+
+    def ids(params = {}) = feed(params)["rides"].map { |r| r["id"] }
+
     it "renders a successful response" do
       ride
       get rides_url, headers: valid_headers, as: :json
       expect(response).to be_successful
       expect(response.body).to include('"already_liked":false')
+    end
+
+    it "paginates with metadata" do
+      create_list(:ride, 13, trip: trip)
+      body = feed
+      expect(body["rides"].size).to eq(12)
+      expect(body.slice("total_count", "total_pages", "current_page", "per_page"))
+        .to eq("total_count" => 14, "total_pages" => 2, "current_page" => 1, "per_page" => 12)
+    end
+
+    it "caps per and pages" do
+      first = create(:ride, trip: trip)
+      second = create(:ride, trip: trip)
+      expect(feed(per: 1, page: 2)["rides"].map { |r| r["id"] }).to eq([first.id])
+      expect(feed(per: 1000)["per_page"]).to eq(50)
+      expect(second).to be_persisted
+    end
+
+    it "filters by story, photo and video" do
+      with_story = create(:ride, trip: trip, story: "a story")
+      empty_story = create(:ride, trip: trip, story: "")
+      photo = create(:ride, trip: trip)
+      photo.update_column(:photo, "pic.jpg")
+      video = create(:ride, trip: trip, youtube: "abcdefghijk")
+      no_video = create(:ride, trip: trip, youtube: "")
+
+      expect(ids(story: true)).to include(with_story.id)
+      expect(ids(story: true)).not_to include(empty_story.id)
+      photo_rides = feed(photo: true)["rides"]
+      expect(photo_rides.map { |r| r["id"] }).to eq([photo.id])
+      expect(photo_rides.first["photo"]["small"]).to have_key("url")
+      expect(ids(video: true)).to eq([video.id])
+      expect(ids(video: true)).not_to include(no_video.id)
+    end
+
+    it "filters by tag ignoring case" do
+      tagged = create(:ride, trip: trip, tag_list: "japan")
+      create(:ride, trip: trip, tag_list: "france")
+      expect(ids(tag: "JAPAN")).to eq([tagged.id])
+    end
+
+    it "filters by country through country distances" do
+      polish = create(:trip)
+      polish.country_distances.create!(country: "Poland", country_code: "PL", distance: 10)
+      polish_ride = create(:ride, trip: polish)
+      create(:ride, trip: trip)
+      expect(ids(country: "pl")).to match_array(polish.rides.pluck(:id))
+      expect(ids(country: "pl")).to include(polish_ride.id)
+    end
+
+    it "filters by hitchhiker username ignoring case" do
+      mine = create(:ride, trip: trip)
+      create(:ride)
+      expect(ids(user: user.username.upcase)).to match_array(trip.rides.pluck(:id))
+      expect(ids(user: user.username.upcase)).to include(mine.id)
+    end
+
+    it "filters by experience, vehicle and gender" do
+      match = create(:ride, trip: trip, experience: "very good", vehicle: "truck", gender: "female")
+      create(:ride, trip: trip, experience: "bad", vehicle: "car", gender: "male")
+      expect(ids(experience: "very good")).to eq([match.id])
+      expect(ids(vehicle: "truck")).to eq([match.id])
+      expect(ids(gender: "female")).to eq([match.id])
+      expect(ids(vehicle: "spaceship")).to eq([])
+    end
+
+    it "sorts by likes" do
+      create(:ride, trip: trip)
+      liked = create(:ride, trip: trip)
+      create(:like, ride: liked)
+      expect(ids(sort: "likes").first).to eq(liked.id)
+    end
+
+    it "sorts randomly but stably for one seed" do
+      create_list(:ride, 5, trip: trip)
+      expect(ids(sort: "random", seed: 7)).to eq(ids(sort: "random", seed: 7))
+    end
+
+    it "includes a trip summary without the user's email" do
+      ride
+      body = feed
+      summary = body["rides"].first["trip"]
+      expect(summary["to_param"]).to eq(trip.to_param)
+      expect(summary["user"]["username"]).to eq(user.username)
+      expect(summary).to have_key("country_codes")
+      expect(response.body).not_to include(user.email)
+    end
+
+    it "marks rides the current user already liked" do
+      create(:like, ride: ride, user: user)
+      body = feed({}, auth_headers)
+      liked = body["rides"].find { |r| r["id"] == ride.id }
+      expect(liked["already_liked"]).to be(true)
     end
   end
 

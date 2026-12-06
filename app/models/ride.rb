@@ -36,6 +36,22 @@ class Ride < ApplicationRecord
   scope :bad_experiences, -> { where(experience: "bad") }
   scope :very_bad_experiences, -> { where(experience: "very bad") }
 
+  # Filters for the story feed (GET /rides). Empty strings count as missing.
+  scope :with_story, -> { where.not(story: [nil, ""]) }
+  scope :with_photo, -> { where.not(photo: [nil, ""]) }
+  scope :with_video, -> { where.not(youtube: [nil, ""]) }
+  scope :with_tag, ->(name) {
+    where(id: ActsAsTaggableOn::Tagging.joins(:tag)
+      .where(taggable_type: "Ride", context: "tags")
+      .where("LOWER(tags.name) = LOWER(?)", name).select(:taggable_id))
+  }
+  scope :through_country, ->(code) {
+    where(trip_id: CountryDistance.where(country_code: code.to_s.upcase).select(:trip_id))
+  }
+  scope :by_hitchhiker, ->(username) {
+    where(trip_id: Trip.joins(:user).where("LOWER(users.username) = LOWER(?)", username).select(:id))
+  }
+
   acts_as_taggable_on :tags
 
   mount_uploader :photo, PhotoUploader
