@@ -174,36 +174,23 @@ class User < ApplicationRecord
     username.capitalize
   end
 
+  # The 11 users with the most hitchhiked km, in ascending order (the
+  # statistics page draws them bottom-up). Works with fewer than 11 users.
   def self.top_10
-    User
-      .joins(:trips)
-      .select("username, sum(trips.distance) as total_distance")
-      .group("username")
-      .map { |user|
-      {
-        username: user.username, total_distance: user.total_distance.to_i / 1000
-      }
-    }
-      .sort_by { |a| a[:total_distance] }[-11..]
-      .map { |user|
-      {
-        username: user[:username],
-        total_distance: user[:total_distance],
-        gender: User.find_by(username: user[:username]).gender
-      }
-    }
+    joins(:trips).group(:id)
+      .order(Arel.sql("SUM(trips.distance) DESC NULLS LAST"), :id)
+      .limit(11)
+      .pluck(:username, :gender, Arel.sql("SUM(trips.distance)"))
+      .reverse
+      .map { |username, gender, metres| {username:, total_distance: metres.to_i / 1000, gender:} }
   end
 
   def self.users_by_gender
-    all_users_with_gender = User.where.not(gender: nil).where.not(gender: "").count
-    [
-      {label: "male",
-       value: ((User.where(gender: "male").count.to_f / all_users_with_gender) * 100).round},
-      {label: "non-binary",
-       value: ((User.where(gender: "non-binary").count.to_f / all_users_with_gender) * 100).round},
-      {label: "female",
-       value: ((User.where(gender: "female").count.to_f / all_users_with_gender) * 100).round}
-    ]
+    counts = where.not(gender: [nil, ""]).group(:gender).count
+    total = counts.values.sum
+    %w[male non-binary female].map do |gender|
+      {label: gender, value: total.zero? ? 0 : (counts.fetch(gender, 0) * 100.0 / total).round}
+    end
   end
 
   # Used by UsersController#index (trips_from_name_present).
