@@ -38,6 +38,14 @@ RSpec.describe "Security", type: :request do
         .to eq(Trip.where(from_lat: 50..54, from_lng: 10..15).count)
       expect(other).to be_persisted
     end
+
+    it "supports the ride tag filter and nothing else on tags" do
+      create(:ride, trip: trip, tag_list: "japan")
+      expect(trip_count_for(rides_tags_name_eq: "japan")).to eq(1)
+      expect(trip_count_for(rides_tags_taggings_count_gt: 99999)).to eq(trip_count_for({}))
+      expect(trip_count_for(rides_trip_user_email_eq: victim.email))
+        .to eq(trip_count_for(rides_trip_user_email_eq: "nobody@example.com"))
+    end
   end
 
   describe "DELETE /posts/:id" do

@@ -24,6 +24,12 @@ class Ride < ApplicationRecord
     %w[experience photo story youtube]
   end
 
+  # Allows `rides_tags_name_eq` / `rides_tags_name_in` on trips. Tag itself
+  # only exposes `name` (config/initializers/acts_as_taggable_on.rb).
+  def self.ransackable_associations(auth_object = nil)
+    %w[tags]
+  end
+
   validates_inclusion_of :experience, in: EXPERIENCES
   validates_inclusion_of :vehicle, in: VEHICLES, allow_blank: true
   validates_inclusion_of :gender, in: GENDER, allow_blank: true

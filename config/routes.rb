@@ -13,6 +13,7 @@ Rails.application.routes.draw do
       get :waiting_time
     end
   end
+  resources :tags, only: :index
   resources :rides do
     member do
       put :like

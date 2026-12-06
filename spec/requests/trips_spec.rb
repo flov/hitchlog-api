@@ -66,6 +66,19 @@ RSpec.describe "/trips", type: :request do
       expect(JSON.parse(response.body)["trips"].last["origin"]["city"]).to eq("Lisbon")
     end
 
+    it "filters by ride tag and returns each trip once" do
+      tagged = create(:trip, from_city: "Tokyo")
+      create(:ride, trip: tagged, tag_list: "japan, winter")
+      create(:ride, trip: tagged, tag_list: "japan")
+      create(:trip, from_city: "Paris")
+      get trips_url, params: {q: {rides_tags_name_eq: "japan"}.to_json}, headers: headers
+      trips = JSON.parse(response.body)["trips"]
+      expect(trips.map { |t| t["origin"]["city"] }).to eq(["Tokyo"])
+
+      get trips_url, params: {q: {rides_tags_name_in: ["winter", "nothing"]}.to_json}, headers: headers
+      expect(JSON.parse(response.body)["trips"].size).to eq(1)
+    end
+
     it "sorts by lat/lng bounds" do
       create(:trip, from_lat: 42.5, from_lng: 12.5)
       create(:trip, from_lat: 41, from_lng: 12.5)
