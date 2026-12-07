@@ -1,0 +1,53 @@
+# Staging on this host: Caddy (on :443) proxies staging-api.hitchlog.com to 127.0.0.1:3008.
+# Separate compose project, network, and Postgres volume from production.
+#
+#   docker compose --env-file .env.staging -p hitchlog-staging -f docker-compose.staging.yml up -d --build
+
+services:
+  db:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in .env.staging}
+      POSTGRES_DB: hitchlog_api_production_2
+    volumes:
+      - hitchlog_staging_pg:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d hitchlog_api_production_2"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  web:
+    build:
+      context: .
+    restart: unless-stopped
+    env_file:
+      - .env.staging
+    environment:
+      RAILS_ENV: production
+      PORT: "8080"
+      RAILS_LOG_TO_STDOUT: "true"
+      RAILS_SERVE_STATIC_FILES: "true"
+    ports:
+      - "127.0.0.1:3008:8080"
+    depends_on:
+      db:
+        condition: service_healthy
+    # Load the schema on an empty database, migrate on later boots.
+    # (The DB name comes from config/database.yml.)
+    command:
+      - sh
+      - -c
+      - |
+        bin/rails db:create
+        if ! PGPASSWORD="$$DB_PASSWORD" psql -h db -U postgres -d hitchlog_api_production_2 -c "SELECT 1 FROM schema_migrations LIMIT 1" >/dev/null 2>&1; then
+          bin/rails db:schema:load
+        else
+          bin/rails db:migrate
+        fi
+        exec bin/rails server -b 0.0.0.0 -p 8080
+
+volumes:
+  hitchlog_staging_pg:
