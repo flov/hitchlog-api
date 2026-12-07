@@ -40,3 +40,5 @@ json.experiences do
 end
 json.vehicles @user.vehicles
 json.age_of_trips @user.age_of_trips
+json.driver_genders @user.driver_gender_counts
+json.average_trip_duration_hours @user.average_trip_duration_hours

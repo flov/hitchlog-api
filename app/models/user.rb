@@ -193,6 +193,16 @@ class User < ApplicationRecord
     end
   end
 
+  # How many of the user's rides were with male, female or mixed drivers.
+  def driver_gender_counts
+    counts = rides.where(gender: Ride::GENDER).group(:gender).count
+    Ride::GENDER.index_with { |g| counts.fetch(g, 0) }
+  end
+
+  def average_trip_duration_hours
+    trips.with_plausible_duration.average(Arel.sql(Trip::DURATION_HOURS_SQL))&.to_f&.round(1)
+  end
+
   # Used by UsersController#index (trips_from_name_present).
   def self.ransackable_associations(auth_object = nil)
     %w[trips]
