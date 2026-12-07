@@ -11,6 +11,7 @@ Rails.application.routes.draw do
       get :age_for_trips
       get :users_by_gender
       get :waiting_time
+      get :overview
     end
   end
   resources :tags, only: :index

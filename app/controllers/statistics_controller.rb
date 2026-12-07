@@ -14,4 +14,11 @@ class StatisticsController < ApplicationController
   def users_by_gender
     @users_by_gender = User.users_by_gender
   end
+
+  def overview
+    expires_in 1.hour, public: true
+    @overview = Rails.cache.fetch("statistics/overview/v1", expires_in: 1.hour) do
+      StatisticsOverview.new.to_h
+    end
+  end
 end
