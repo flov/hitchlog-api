@@ -1,8 +1,6 @@
 name: "CI Pipeline"
 
 on: [push]
-env:
-  FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
 jobs:
   test:
     runs-on: ubuntu-latest
@@ -56,10 +54,27 @@ jobs:
       - run: bundle exec rake db:schema:load
       - run: bundle exec rake db:migrate
       - run: bundle exec rake
+  # Push to staging -> staging-api.hitchlog.com, push to main -> api.hitchlog.com.
+  # The key may only run ~/bin/hitchlog-deploy on the VPS (forced command).
   deploy:
     needs: [test]
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/staging')
     runs-on: ubuntu-latest
+    environment:
+      name: ${{ github.ref_name == 'main' && 'production' || 'staging' }}
+      url: ${{ github.ref_name == 'main' && 'https://api.hitchlog.com' || 'https://staging-api.hitchlog.com' }}
+    concurrency:
+      group: deploy-api-${{ github.ref_name }}
+      cancel-in-progress: false
     steps:
-      - uses: actions/checkout@v4
-      - uses: superfly/flyctl-actions/setup-flyctl@master
-      - run: flyctl deploy --remote-only
+      - name: Deploy over SSH
+        env:
+          SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+          TARGET: ${{ github.ref_name == 'main' && 'production' || 'staging' }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy_key && chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+          ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes -o BatchMode=yes -o ServerAliveInterval=30 \
+            floza@76.13.143.22 "api $TARGET"
