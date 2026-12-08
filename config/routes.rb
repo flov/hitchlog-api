@@ -26,6 +26,8 @@ Rails.application.routes.draw do
     end
   end
   post "users/token/refresh", to: "users/tokens#refresh"
+  post "users/auth/google", to: "users/google_auth#create"
+  post "users/auth/google/complete", to: "users/google_auth#complete"
 
   resources :users do
     member do

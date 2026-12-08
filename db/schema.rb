@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_08_032000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_08_032100) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -20,12 +20,14 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_08_032000) do
   end
 
   create_table "authentications", id: :serial, force: :cascade do |t|
-    t.string "provider", limit: 255
-    t.string "uid", limit: 255
+    t.string "provider", limit: 255, null: false
+    t.string "uid", limit: 255, null: false
     t.datetime "created_at", precision: nil
     t.datetime "updated_at", precision: nil
     t.string "custom_attributes", limit: 255
-    t.integer "user_id"
+    t.integer "user_id", null: false
+    t.index ["provider", "uid"], name: "index_authentications_on_provider_and_uid", unique: true
+    t.index ["user_id"], name: "index_authentications_on_user_id"
   end
 
   create_table "comments", id: :serial, force: :cascade do |t|
@@ -310,10 +312,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_08_032000) do
     t.string "origin", limit: 255
     t.string "be_welcome_user", limit: 255
     t.datetime "reset_password_sent_at", precision: nil
-    t.string "uid", limit: 255
-    t.string "provider", limit: 255
-    t.string "oauth_token", limit: 255
-    t.time "oauth_expires_at"
     t.string "name", limit: 255
     t.string "trustroots"
     t.string "confirmation_token"
@@ -328,6 +326,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_08_032000) do
     t.index ["username"], name: "index_users_on_username"
   end
 
+  add_foreign_key "authentications", "users"
   add_foreign_key "likes", "rides"
   add_foreign_key "likes", "users"
   add_foreign_key "notifications", "users"

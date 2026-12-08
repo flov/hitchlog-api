@@ -28,6 +28,12 @@ FactoryBot.define do
     user
   end
 
+  factory :authentication do
+    provider { "google" }
+    sequence(:uid) { |n| "google-uid-#{n}" }
+    user
+  end
+
   factory :jwt_denylist do
     jti { "MyString" }
     exp { "2022-09-17 18:11:35" }
