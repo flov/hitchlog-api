@@ -31,3 +31,4 @@
 .env.production
 .env.production.fly
 /coverage
+.env.staging
