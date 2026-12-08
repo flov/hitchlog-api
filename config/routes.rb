@@ -25,6 +25,8 @@ Rails.application.routes.draw do
       post :create_comment
     end
   end
+  post "users/token/refresh", to: "users/tokens#refresh"
+
   resources :users do
     member do
       get :profile

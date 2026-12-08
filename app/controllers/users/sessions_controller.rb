@@ -10,19 +10,16 @@ class Users::SessionsController < Devise::SessionsController
   private
 
   def respond_with(_resource, _opts = {})
+    SessionIssuer.issue_refresh!(user: current_user, request: request, cookies: cookies)
     render json: {
       message: "Signed in successfully",
-      user: {
-        id: current_user.id,
-        email: current_user.email,
-        username: current_user.username,
-        md5_email: current_user.md5_email
-      }
+      user: SessionIssuer.user_json(current_user)
     }, status: :ok
   end
 
   def respond_to_on_destroy(**)
-    log_out_success && return if current_user
+    had_refresh = SessionIssuer.revoke_refresh_cookie!(cookies: cookies)
+    log_out_success && return if current_user || had_refresh
 
     log_out_failure
   end

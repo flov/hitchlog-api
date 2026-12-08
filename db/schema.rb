@@ -10,9 +10,9 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.0].define(version: 2022_11_23_094037) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_08_032000) do
   # These are extensions that must be enabled in order to support this database
-  enable_extension "plpgsql"
+  enable_extension "pg_catalog.plpgsql"
 
   create_table "assignments", id: :serial, force: :cascade do |t|
     t.integer "user_id"
@@ -147,6 +147,20 @@ ActiveRecord::Schema[7.0].define(version: 2022_11_23_094037) do
     t.string "to_formatted_address", limit: 255
     t.datetime "created_at", precision: nil, null: false
     t.datetime "updated_at", precision: nil, null: false
+  end
+
+  create_table "refresh_tokens", force: :cascade do |t|
+    t.integer "user_id", null: false
+    t.string "token_digest", null: false
+    t.datetime "expires_at", null: false
+    t.datetime "revoked_at"
+    t.bigint "replaced_by_id"
+    t.string "user_agent"
+    t.string "ip"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["token_digest"], name: "index_refresh_tokens_on_token_digest", unique: true
+    t.index ["user_id"], name: "index_refresh_tokens_on_user_id"
   end
 
   create_table "rides", id: :serial, force: :cascade do |t|
@@ -320,4 +334,6 @@ ActiveRecord::Schema[7.0].define(version: 2022_11_23_094037) do
   add_foreign_key "post_comments", "posts"
   add_foreign_key "post_comments", "users"
   add_foreign_key "posts", "users"
+  add_foreign_key "refresh_tokens", "refresh_tokens", column: "replaced_by_id", on_delete: :nullify
+  add_foreign_key "refresh_tokens", "users"
 end

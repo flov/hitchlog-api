@@ -3,7 +3,8 @@
 Devise.setup do |config|
   config.jwt do |jwt|
     jwt.secret = ENV["DEVISE_JWT_SECRET_KEY"]
-    jwt.expiration_time = 14400
+    # 15 minutes. Longer sessions use the rotating refresh cookie, not this JWT.
+    jwt.expiration_time = 900
   end
 
   # The secret key used by Devise. Devise uses this key to generate
