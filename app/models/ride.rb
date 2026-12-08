@@ -54,8 +54,18 @@ class Ride < ApplicationRecord
   scope :through_country, ->(code) {
     where(trip_id: CountryDistance.where(country_code: code.to_s.upcase).select(:trip_id))
   }
+  scope :departed_on_day, ->(month, day) {
+    where(trip_id: Trip.where("EXTRACT(MONTH FROM departure) = ? AND EXTRACT(DAY FROM departure) = ?", month, day)
+      .select(:id))
+  }
   scope :by_hitchhiker, ->(username) {
     where(trip_id: Trip.joins(:user).where("LOWER(users.username) = LOWER(?)", username).select(:id))
+  }
+  # Rides where the hitchhiker entered at least one detail. `experience` is
+  # not a signal because it defaults to "good".
+  scope :described, -> {
+    where("NULLIF(rides.story, '') IS NOT NULL OR NULLIF(rides.vehicle, '') IS NOT NULL " \
+          "OR NULLIF(rides.gender, '') IS NOT NULL OR rides.waiting_time > 0")
   }
 
   acts_as_taggable_on :tags

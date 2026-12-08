@@ -33,6 +33,13 @@ class Trip < ApplicationRecord
 
   ROUTE_MAX_BYTES = 100_000
 
+  DURATION_HOURS_SQL = "EXTRACT(EPOCH FROM (trips.arrival - trips.departure)) / 3600.0".freeze
+
+  # Arrival before departure or more than 30 days later are typos.
+  scope :with_plausible_duration, -> {
+    where("trips.arrival > trips.departure AND trips.arrival <= trips.departure + INTERVAL '30 days'")
+  }
+
   scope :alone, -> { where(travelling_with: 0) }
   scope :in_pairs, -> { where(travelling_with: 1) }
   scope :with_three, -> { where(travelling_with: 2) }

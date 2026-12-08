@@ -70,6 +70,17 @@ RSpec.describe UsersController, type: :request do
       get profile_user_url(user), headers: headers, as: :json
       expect(response).to be_successful
     end
+
+    it "includes driver genders and the average trip duration" do
+      trip = create(:trip, user: user, departure: "2020-01-01 10:00", arrival: "2020-01-01 16:00")
+      create(:ride, trip: trip, gender: "female")
+      create(:ride, trip: trip, gender: "mixed")
+      create(:trip, user: user, departure: "2020-01-02 10:00", arrival: "2020-01-01 10:00")
+      get profile_user_url(user), headers: headers, as: :json
+      body = JSON.parse(response.body)
+      expect(body["driver_genders"]).to eq({"male" => 0, "female" => 1, "mixed" => 1})
+      expect(body["average_trip_duration_hours"]).to eq(6.0)
+    end
   end
 
   describe "GET /index" do

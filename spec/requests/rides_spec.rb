@@ -120,6 +120,29 @@ RSpec.describe "/rides", type: :request do
       expect(ids(sort: "random", seed: 7)).to eq(ids(sort: "random", seed: 7))
     end
 
+    it "mixes stably for one seed and differently for others" do
+      create_list(:ride, 8, trip: trip, story: "a story")
+      expect(ids(story: true, sort: "mix", seed: "a")).to eq(ids(story: true, sort: "mix", seed: "a"))
+      orders = %w[a b c d e].map { |seed| ids(story: true, sort: "mix", seed: seed) }
+      expect(orders.uniq.size).to be > 1
+    end
+
+    it "mixes long stories and photos to the front more often" do
+      long = create(:ride, trip: trip, story: "x" * 300)
+      create(:ride, trip: trip, story: "short")
+      firsts = (1..100).map { |seed| ids(story: true, sort: "mix", seed: seed).first }
+      # Weight 3 against 1: the long story comes first about 75 times. md5 makes this deterministic.
+      expect(firsts.count(long.id)).to be > 60
+    end
+
+    it "filters by the day of departure in any year" do
+      on_day = [create(:trip, departure: "2014-12-06 10:00", arrival: "2014-12-06 18:00"),
+        create(:trip, departure: "2019-12-06 23:00", arrival: "2019-12-07 10:00")]
+      create(:trip, departure: "2014-12-07 10:00", arrival: "2014-12-07 18:00")
+      expect(ids(day: "12-06")).to match_array(on_day.flat_map { |t| t.rides.pluck(:id) })
+      expect(ids(day: "12-6")).to match_array(Ride.pluck(:id))
+    end
+
     it "includes a trip summary without the user's email" do
       ride
       body = feed
