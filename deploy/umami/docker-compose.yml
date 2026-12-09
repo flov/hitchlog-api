@@ -1,0 +1,50 @@
+# Umami, the web analytics for hitchlog.com, on this host. It has its own
+# Postgres, volume and network, separate from the API.
+#
+# Caddy serves the dashboard at stats.hitchlog.com (see ../stats.hitchlog.com.caddy).
+# The hitchlog.com frontend loads the tracker and sends hits through its own
+# /hl/* rewrite to 127.0.0.1:3010, so ad blockers see a first-party request.
+#
+#   cd deploy/umami
+#   cp .env.example .env   # then fill in both secrets
+#   docker compose -p umami up -d
+#
+# First login: admin / umami. Change the password right away.
+
+services:
+  db:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: umami
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in .env}
+      POSTGRES_DB: umami
+    volumes:
+      - umami_pg:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U umami -d umami"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  umami:
+    image: ghcr.io/umami-software/umami:latest
+    restart: unless-stopped
+    init: true
+    environment:
+      DATABASE_URL: postgresql://umami:${DB_PASSWORD}@db:5432/umami
+      APP_SECRET: ${APP_SECRET:?set APP_SECRET in .env}
+      DISABLE_TELEMETRY: "1"
+    ports:
+      - "127.0.0.1:3010:3000"
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fs http://localhost:3000/api/heartbeat"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  umami_pg:
