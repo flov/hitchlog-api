@@ -45,7 +45,12 @@ class UsersController < ApplicationController
 
   # DELETE /users/1.json
   def destroy
-    @user.destroy
+    if @user.destroy
+      SessionIssuer.clear_cookie(cookies)
+      head :no_content
+    else
+      render json: {error: @user.errors.full_messages.join(", ")}, status: :unprocessable_entity
+    end
   end
 
   # GET /users/1/geomap.json

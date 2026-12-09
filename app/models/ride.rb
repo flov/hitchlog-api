@@ -17,7 +17,7 @@ class Ride < ApplicationRecord
     "mixed"].freeze
 
   belongs_to :trip, counter_cache: true
-  has_many :likes
+  has_many :likes, dependent: :destroy
 
   # Search filters used by the frontend; see ApplicationRecord.
   def self.ransackable_attributes(auth_object = nil)

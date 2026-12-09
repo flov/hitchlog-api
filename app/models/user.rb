@@ -13,6 +13,11 @@ class User < ApplicationRecord
   has_many :refresh_tokens, dependent: :destroy
   has_many :future_trips, dependent: :destroy
   has_many :comments, dependent: :destroy
+  has_many :likes, dependent: :destroy
+  has_many :post_comments, dependent: :destroy
+  has_many :notifications, dependent: :destroy
+  # Blog authors must hand their posts over before they can delete their account.
+  has_many :posts, dependent: :restrict_with_error
 
   validates :email, presence: true, uniqueness: true
   validates :username,

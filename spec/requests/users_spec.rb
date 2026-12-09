@@ -175,6 +175,69 @@ RSpec.describe UsersController, type: :request do
       expect {
         delete user_url(user), headers: auth_headers, as: :json
       }.to change(User, :count).by(-1)
+      expect(response).to have_http_status(:no_content)
+    end
+
+    it "deletes everything the user made and everything attached to it" do
+      ride = create(:ride, trip: create(:trip, user: user))
+      create(:like, user: another_user, ride: ride)
+      other_ride = create(:ride, trip: create(:trip, user: another_user))
+      create(:like, user: user, ride: other_ride)
+      create(:comment, user: user, trip: other_ride.trip)
+      create(:comment, user: another_user, trip: ride.trip)
+      create(:post_comment, user: user, post: create(:post, user: another_user))
+      create(:notification, mailer_method: "send_message", issued_by: user)
+      create(:authentication, user: user)
+      create(:future_trip, user: user)
+      user.refresh_tokens.create!(token_digest: "digest", expires_at: 1.day.from_now)
+
+      delete user_url(user), headers: auth_headers, as: :json
+
+      expect(response).to have_http_status(:no_content)
+      expect(User.exists?(user.id)).to be(false)
+      expect(Trip.where(user_id: user.id)).to be_empty
+      expect(Ride.exists?(ride.id)).to be(false)
+      expect(Like.count).to eq(0)
+      expect(other_ride.reload.likes_count).to eq(0)
+      expect(Comment.count).to eq(0)
+      expect(PostComment.count).to eq(0)
+      expect(Notification.count).to eq(0)
+      expect(RefreshToken.count).to eq(0)
+      expect(Ride.exists?(other_ride.id)).to be(true)
+    end
+
+    it "clears the refresh cookie" do
+      post "/users/sign_in", params: {user: {email: user.email, password: user.password}}
+      expect(cookies[:refresh_token]).to be_present
+
+      delete user_url(user), headers: auth_headers, as: :json
+      expect(response).to have_http_status(:no_content)
+      expect(cookies[:refresh_token]).to be_blank
+    end
+
+    it "does not delete another user" do
+      user
+      another_user
+      expect {
+        delete user_url(another_user), headers: auth_headers, as: :json
+      }.not_to change(User, :count)
+      expect(response).to have_http_status(:unauthorized)
+    end
+
+    it "requires a login" do
+      user
+      expect {
+        delete user_url(user), headers: headers, as: :json
+      }.not_to change(User, :count)
+      expect(response).to have_http_status(:unauthorized)
+    end
+
+    it "refuses to delete a blog author" do
+      create(:post, user: user)
+      expect {
+        delete user_url(user), headers: auth_headers, as: :json
+      }.not_to change(User, :count)
+      expect(response).to have_http_status(:unprocessable_entity)
     end
   end
 end
