@@ -31,3 +31,6 @@
 .env.production
 /coverage
 .env.staging
+
+# Local avatar uploads (development without S3)
+/public/uploads

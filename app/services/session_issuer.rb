@@ -96,7 +96,8 @@ class SessionIssuer
       id: user.id,
       email: user.email,
       username: user.username,
-      md5_email: user.md5_email
+      md5_email: user.md5_email,
+      avatar_url: user.display_avatar_url
     }
   end
 

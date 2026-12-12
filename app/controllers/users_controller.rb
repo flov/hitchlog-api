@@ -111,7 +111,9 @@ class UsersController < ApplicationController
       :country_code,
       :formatted_address,
       :lat,
-      :lng
+      :lng,
+      :avatar,
+      :remove_avatar
     )
   end
 end

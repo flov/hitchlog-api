@@ -24,6 +24,7 @@ json.user do
   json.username trip.user.username
   json.gender trip.user.gender
   json.md5_email trip.user.md5_email
+  json.avatar_url trip.user.display_avatar_url
 end
 json.origin do
   json.country_code trip.from_country_code

@@ -7,6 +7,8 @@ class User < ApplicationRecord
 
   GENDERS = ["male", "female", "non-binary"].freeze
 
+  mount_uploader :avatar, AvatarUploader
+
   has_many :trips, dependent: :destroy
   has_many :rides, through: :trips
   has_many :authentications, dependent: :destroy
@@ -43,6 +45,12 @@ class User < ApplicationRecord
 
   def md5_email
     Digest::MD5.hexdigest(email)
+  end
+
+  # The uploaded picture, else the one from Google sign-in, else Gravatar.
+  def display_avatar_url
+    avatar.url.presence || google_avatar_url.presence ||
+      "https://www.gravatar.com/avatar/#{md5_email}?s=200&d=identicon"
   end
 
   def hitchhiked_kms

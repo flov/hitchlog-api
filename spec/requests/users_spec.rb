@@ -169,6 +169,35 @@ RSpec.describe UsersController, type: :request do
     end
   end
 
+  describe "PATCH /update with a profile picture" do
+    let(:image) { Rack::Test::UploadedFile.new(Rails.root.join("spec/support/images/thumb.png"), "image/png") }
+    let(:upload_headers) { JWTHelpers.auth_headers({"Accept" => "application/json"}, user) }
+
+    it "stores an uploaded picture and returns its URL" do
+      patch "/users/#{user.username}", params: {user: {avatar: image}}, headers: upload_headers
+      expect(response).to have_http_status(:ok)
+      body = JSON.parse(response.body)
+      expect(body["avatar_url"]).to start_with("/uploads/user/avatar/#{user.id}/")
+      expect(body["has_uploaded_avatar"]).to eq(true)
+    end
+
+    it "removes the picture and falls back to Gravatar" do
+      user.update!(avatar: image)
+      patch "/users/#{user.username}", params: {user: {remove_avatar: "1"}}, headers: upload_headers
+      expect(response).to have_http_status(:ok)
+      body = JSON.parse(response.body)
+      expect(body["avatar_url"]).to start_with("https://www.gravatar.com/avatar/#{user.md5_email}")
+      expect(body["has_uploaded_avatar"]).to eq(false)
+      expect(user.reload.avatar).to be_blank
+    end
+
+    it "does not change another user's picture" do
+      patch "/users/#{another_user.username}", params: {user: {avatar: image}}, headers: upload_headers
+      expect(response).to have_http_status(:unauthorized)
+      expect(another_user.reload.avatar).to be_blank
+    end
+  end
+
   describe "DELETE /destroy" do
     it "destroys the requested user" do
       user

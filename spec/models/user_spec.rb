@@ -19,6 +19,28 @@ RSpec.describe User, type: :model do
     end
   end
 
+  describe "#display_avatar_url" do
+    let(:user) { FactoryBot.create(:user, email: "flo@hitchlog.com") }
+    let(:image) { Rack::Test::UploadedFile.new(Rails.root.join("spec/support/images/thumb.png"), "image/png") }
+
+    it "falls back to Gravatar" do
+      expect(user.display_avatar_url).to eq(
+        "https://www.gravatar.com/avatar/b06f0acce61bb3ff40be64ae529c3384?s=200&d=identicon"
+      )
+    end
+
+    it "prefers the Google picture to Gravatar" do
+      user.update!(google_avatar_url: "https://lh3.googleusercontent.com/a/pic=s256-c")
+      expect(user.display_avatar_url).to eq("https://lh3.googleusercontent.com/a/pic=s256-c")
+    end
+
+    it "prefers an uploaded picture to the Google picture" do
+      user.update!(google_avatar_url: "https://lh3.googleusercontent.com/a/pic=s256-c", avatar: image)
+      expect(user.display_avatar_url).to eq(user.avatar.url)
+      expect(user.display_avatar_url).to start_with("/uploads/user/avatar/#{user.id}/")
+    end
+  end
+
   describe "gender" do
     before { user.trips << FactoryBot.build(:trip) }
     it "should display percentage of genders of people who picked you up" do

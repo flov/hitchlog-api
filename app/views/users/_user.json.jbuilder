@@ -1,5 +1,6 @@
 json.id user.id
 json.md5_email user.md5_email
+json.avatar_url user.display_avatar_url
 json.username user.username
 json.gender user.gender
 json.about_you user.about_you
