@@ -18,9 +18,12 @@ class GoogleAccounts
     sub = payload[:sub].to_s
     raise Error, "Google sign-in failed. Please try again." if sub.blank?
 
+    picture = picture_url(payload[:picture])
+
     authentication = Authentication.find_by(provider: PROVIDER, uid: sub)
     if authentication
       confirm!(authentication.user)
+      store_picture!(authentication.user, picture)
       return authentication.user
     end
 
@@ -35,12 +38,13 @@ class GoogleAccounts
     if user
       Authentication.create!(user: user, provider: PROVIDER, uid: sub)
       confirm!(user)
+      store_picture!(user, picture)
       return user
     end
 
     {
       needs_username: true,
-      signup_token: signup_token(sub, email, payload[:name].to_s),
+      signup_token: signup_token(sub, email, payload[:name].to_s, picture),
       suggested_username: suggest_username(payload[:name], email),
       email: email,
       name: payload[:name].presence
@@ -70,6 +74,7 @@ class GoogleAccounts
         username: attrs[:username].to_s,
         password: SecureRandom.hex(32),
         name: data["name"].presence,
+        google_avatar_url: data["picture"].presence,
         gender: allowed_gender(attrs[:gender]),
         date_of_birth: parsed_date(attrs[:date_of_birth])
       )
@@ -109,9 +114,23 @@ class GoogleAccounts
     user.update!(confirmed_at: Time.current, confirmation_token: nil)
   end
 
-  def self.signup_token(sub, email, name)
+  # Google's picture URLs end in a size like "=s96-c"; ask for a sharper one.
+  def self.picture_url(value)
+    url = value.to_s
+    return nil unless url.start_with?("https://")
+
+    url.sub(/=s\d+-c\z/, "=s256-c")
+  end
+
+  def self.store_picture!(user, picture)
+    return if picture.nil? || user.google_avatar_url == picture
+
+    user.update_column(:google_avatar_url, picture)
+  end
+
+  def self.signup_token(sub, email, name, picture)
     Rails.application.message_verifier(:google_signup).generate(
-      {"sub" => sub, "email" => email, "name" => name},
+      {"sub" => sub, "email" => email, "name" => name, "picture" => picture},
       expires_in: SIGNUP_TTL,
       purpose: :google_signup
     )

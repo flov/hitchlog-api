@@ -123,6 +123,48 @@ RSpec.describe "Google sign-in", type: :request do
     expect(User.find_by(email: "ada@example.com")).to be_nil
   end
 
+  describe "Google profile picture" do
+    let(:picture) { "https://lh3.googleusercontent.com/a/abc=s96-c" }
+    let(:stored) { "https://lh3.googleusercontent.com/a/abc=s256-c" }
+
+    it "stores the picture of a known Google account" do
+      user = create(:confirmed_user)
+      create(:authentication, user: user, provider: "google", uid: "sub-1")
+      stub_google("sub" => "sub-1", "email" => user.email, "email_verified" => true, "picture" => picture)
+
+      post "/users/auth/google", params: {credential: credential}
+      expect(user.reload.google_avatar_url).to eq(stored)
+      expect(JSON.parse(response.body).dig("user", "avatar_url")).to eq(stored)
+    end
+
+    it "stores the picture when linking an existing account" do
+      user = create(:confirmed_user, email: "ada@example.com")
+      stub_google("sub" => "sub-new", "email" => "ada@example.com", "email_verified" => true, "picture" => picture)
+
+      post "/users/auth/google", params: {credential: credential}
+      expect(user.reload.google_avatar_url).to eq(stored)
+    end
+
+    it "stores the picture of a new Google user" do
+      stub_google("sub" => "sub-new", "email" => "ada@example.com", "email_verified" => true, "picture" => picture)
+      post "/users/auth/google", params: {credential: credential}
+      signup_token = JSON.parse(response.body)["signup_token"]
+
+      post "/users/auth/google/complete", params: {signup_token: signup_token, user: {username: "ada"}}
+      expect(User.find_by(email: "ada@example.com").google_avatar_url).to eq(stored)
+    end
+
+    it "keeps the uploaded picture in front of the Google one" do
+      user = create(:confirmed_user)
+      user.update!(avatar: Rack::Test::UploadedFile.new(Rails.root.join("spec/support/images/thumb.png"), "image/png"))
+      create(:authentication, user: user, provider: "google", uid: "sub-1")
+      stub_google("sub" => "sub-1", "email" => user.email, "email_verified" => true, "picture" => picture)
+
+      post "/users/auth/google", params: {credential: credential}
+      expect(JSON.parse(response.body).dig("user", "avatar_url")).to eq(user.reload.avatar.url)
+    end
+  end
+
   it "rejects an invalid Google credential" do
     allow(Google::Auth::IDTokens).to receive(:verify_oidc)
       .and_raise(Google::Auth::IDTokens::VerificationError, "bad token")
